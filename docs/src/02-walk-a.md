@@ -26,7 +26,7 @@ Content-Type: application/json
 {"name": "Biscuit", "species": "cat"}
 ```
 
-**401 Unauthorized** really means *unauthenticated*: "I don't know who you are." The `WWW-Authenticate` header is the sign by the gate. It names the scheme (`Bearer`) and the realm (`http-pet`). The message says: *"A token is needed: POST /login, then the `Authorization: Bearer <token>` header."*
+**401 Unauthorized** really means *unauthenticated*: "I don't know who you are." The `WWW-Authenticate` header is the sign by the gate. It names the scheme (`Bearer`) and the realm (`http-pet`). The message says: *"A token is needed: POST /login, then the header Authorization: Bearer <token>."*
 
 ## Getting a token
 

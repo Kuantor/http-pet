@@ -78,7 +78,7 @@ There is a playground too. `POST /playground/reset` gathers up every toy your pe
 
 ## IX. The Diary
 
-Every pet keeps a diary, written in Ukrainian, at `/pets/1/diary`. You can read the whole thing, or you can read just a slice: send `Range: bytes=0-24` and you get only those bytes, with **206 Partial Content** and a `Content-Range` header that says which slice it is. This is how videos skip ahead and how downloads resume after a broken connection. Ask for bytes past the last page and the Diary answers **416 Range Not Satisfiable**.
+Every pet keeps a diary, in whichever language you read it in, at `/pets/1/diary`. You can read the whole thing, or you can read just a slice: send `Range: bytes=0-24` and you get only those bytes, with **206 Partial Content** and a `Content-Range` header that says which slice it is. This is how videos skip ahead and how downloads resume after a broken connection. Ask for bytes past the last page and the Diary answers **416 Range Not Satisfiable**.
 
 ## X. The odd corners
 
