@@ -677,7 +677,7 @@ def create_app(frozen_clock: bool = False, lang: str | None = None) -> Flask:
 
     @app.get("/")
     def console():
-        return page("index.html", total=len(codex.ENTRIES), js=i18n.bundle(g.lang, "js."),
+        return page("index.html", total=len(codex.ENTRIES), everyday=len(codex.in_level("everyday")), js=i18n.bundle(g.lang, "js."),
                     default_name=t("ui.lang_" + default))
 
     @app.get("/adopt")
@@ -704,12 +704,16 @@ def create_app(frozen_clock: bool = False, lang: str | None = None) -> Flask:
     # ----------------------------------------------------- the console's API
     @app.get("/codex")
     def codex_list():
+        level = request.args.get("level", "all")
+        if level not in codex.LEVELS:
+            fail(400, t("err.bad_level", levels=", ".join(codex.LEVELS)))
         entries = []
-        for e in codex.ENTRIES:
+        for e in codex.in_level(level):
             d = codex.as_dict(e, g.lang)
             d["seen"] = e.code in world.seen
             entries.append(d)
-        return {"world": world.id, "total": len(entries), "seen": sum(d["seen"] for d in entries), "codes": entries}
+        return {"world": world.id, "level": level, "total": len(entries),
+                "seen": sum(d["seen"] for d in entries), "codes": entries}
 
     @app.get("/xray")
     def xray_list():
