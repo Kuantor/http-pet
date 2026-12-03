@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP Pet</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="face" id="brand-face">(=^.^=)</span> HTTP Pet</div>
+  <div class="score">
+    <span>Рахунок <b id="score">0</b></span>
+    <span>Влучань <b id="hits">0</b>/<b id="tries">0</b></span>
+    <span>Кодекс <b id="seen">0</b>/<b id="total">0</b></span>
+    <button class="ghost" id="reset-score" title="Обнулити рахунок у цьому браузері">⟲</button>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- ============================================================ request -->
+  <section class="panel" id="request-panel">
+    <h2>Запит</h2>
+    <div class="row">
+      <select id="method">
+        <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option>
+        <option>DELETE</option><option>HEAD</option><option>OPTIONS</option><option>FLY</option>
+      </select>
+      <input id="path" value="/pets" spellcheck="false" aria-label="Шлях">
+    </div>
+    <label>Заголовки <small>(по одному на рядок: Ім’я: значення)</small></label>
+    <textarea id="headers" rows="4" spellcheck="false"></textarea>
+    <label>Тіло</label>
+    <textarea id="body" rows="5" spellcheck="false"></textarea>
+    <div class="row quick">
+      <button class="ghost" data-ct="application/json">+ JSON</button>
+      <button class="ghost" data-ct="application/merge-patch+json">+ merge-patch</button>
+      <button class="ghost" id="add-auth">+ токен</button>
+      <button class="ghost" id="add-ifmatch">+ If-Match</button>
+      <button class="ghost" id="add-inm">+ If-None-Match</button>
+      <button class="ghost" id="clear">очистити</button>
+    </div>
+    <div class="row predict">
+      <label for="guess">Ваш прогноз коду</label>
+      <input id="guess" inputmode="numeric" maxlength="3" placeholder="напр. 201">
+      <button id="send" class="primary">Надіслати ⏎</button>
+    </div>
+    <div id="verdict" class="verdict" hidden></div>
+    <div class="state" id="state"></div>
+  </section>
+
+  <!-- =========================================================== response -->
+  <section class="panel" id="response-panel">
+    <h2>Відповідь</h2>
+    <div id="status-line" class="status-line muted">ще нічого не надіслано</div>
+    <div class="row">
+      <button id="follow" class="ghost" hidden>Перейти за Location →</button>
+      <span id="follow-hint" class="muted small"></span>
+    </div>
+    <pre id="resp-headers" class="code"></pre>
+    <pre id="resp-body" class="code body"></pre>
+    <div id="pet-card" class="pet-card" hidden></div>
+  </section>
+
+  <!-- ============================================================== tabs -->
+  <section class="panel wide">
+    <nav class="tabs">
+      <button class="tab active" data-tab="codex">Кодекс</button>
+      <button class="tab" data-tab="xray">Рентген</button>
+      <button class="tab" data-tab="quest">Завдання</button>
+      <button class="tab" data-tab="help">Як грати</button>
+    </nav>
+
+    <div class="tab-body" id="tab-codex">
+      <div class="families" id="codex"></div>
+      <article id="entry" class="entry" hidden></article>
+    </div>
+
+    <div class="tab-body" id="tab-xray" hidden>
+      <p class="muted small">Кожен запит до гри — з консолі, curl чи браузера — сирим текстом, як він ходить проводом.
+        <button class="ghost" id="xray-clear">сховати старі</button></p>
+      <ol id="xray" class="xray"></ol>
+    </div>
+
+    <div class="tab-body" id="tab-quest" hidden>
+      <p>Сервер загадує код, який ви ще не бачили. Отримайте його будь-яким запитом. Підказка коштує половину очок.</p>
+      <div class="quest" id="quest"></div>
+      <div class="row"><button class="primary" id="new-quest">Нове завдання</button>
+        <button class="ghost" id="quest-hint">Підказка</button></div>
+    </div>
+
+    <div class="tab-body" id="tab-help" hidden>
+      <ol class="help">
+        <li><b>Увійдіть:</b> <code>POST /login</code> з тілом <code>{"name": "Оля"}</code>. Токен консоль запам’ятає сама, а кнопка «+ токен» додасть заголовок.</li>
+        <li><b>Заведіть улюбленця:</b> <code>POST /pets</code> з <code>{"name": "Мурчик", "species": "cat"}</code>. Види: cat, dog, dragon, axolotl, hamster.</li>
+        <li><b>Годуйте:</b> <code>POST /pets/1/feed</code> з <code>{"food": "fish"}</code>. Меню: kibble, fish, carrot, premium. Голод росте на 1 кожні 36 секунд.</li>
+        <li><b>Перед кожним запитом</b> вгадайте код. Точно — 3 очки, правильна сотня (2xx, 4xx…) — 1.</li>
+        <li><b>Збирайте кодекс:</b> кожен код, який гра повернула хоч раз, у Кодексі світиться. Їх {{ total }}, і рецепт кожного є в його картці.</li>
+        <li><b>Рентген</b> показує сирий текст кожного запиту й відповіді. Запити з curl там теж з’являються.</li>
+        <li><b>З curl:</b> у Git Bash працюють рецепти з карток. У PowerShell 5.1 <code>curl</code> — це псевдонім, а лапки JSON губляться; пишіть <code>curl.exe</code> або беріть Git Bash.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='console.js') }}"></script>
+</body>
+</html>
