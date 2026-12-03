@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+
+# Local tooling (Claude Code preview settings), not part of the game
+.claude/
+
+# Intermediate tutorial files: Chrome prints the PDFs from them; build_tutorial.py rebuilds them
+docs/*.html
