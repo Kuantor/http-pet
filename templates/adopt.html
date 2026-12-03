@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP Pet: усиновлення</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="page">
+  <h2>Звичайна HTML-форма</h2>
+  <p>Ця форма шле <code>POST /adopt</code> як <code>application/x-www-form-urlencoded</code>, а сервер відповідає
+    <b>303 See Other</b> на картку улюбленця. Браузер іде туди вже <b>GET</b>-ом, тож F5 на картці не заведе другого
+    улюбленця. Це шаблон Post/Redirect/Get.</p>
+  <form method="post" action="/adopt">
+    <label>Токен (з відповіді <code>POST /login</code>)<input name="token" required></label>
+    <label>Ім’я<input name="name" required maxlength="20"></label>
+    <label>Вид
+      <select name="species">{% for s in species %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <button class="primary">Усиновити</button>
+  </form>
+  <p><a href="/">← до консолі</a></p>
+</div>
+<script>
+  try { const s = JSON.parse(localStorage.getItem("httppet.state") || "{}"); if (s.token) document.querySelector("[name=token]").value = s.token; } catch (e) {}
+</script>
+</body>
+</html>
