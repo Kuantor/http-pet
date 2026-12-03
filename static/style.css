@@ -110,3 +110,10 @@ details summary { cursor: pointer; margin-top: 10px; }
 .page { max-width: 520px; margin: 40px auto; padding: 0 16px; }
 .page form { display: grid; gap: 10px; }
 .page .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; text-align: center; }
+
+/* The language switch (i18n.py): two small buttons; the current language is filled. */
+.langs { display: inline-flex; gap: 4px; }
+.langs button { padding: 2px 8px; font-size: 12px; letter-spacing: .04em; }
+.langs button.on { background: var(--accent-hi); border-color: var(--accent-hi); color: var(--ink); }
+.page .langs { float: right; }
+.page .langs button { color: var(--ink); }

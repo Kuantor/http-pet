@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,14 +8,14 @@
 </head>
 <body>
 <div class="page">
+  {% include "_langs.html" %}
   <div class="card">
     <div class="face big">{{ face }}</div>
     <h3>{{ pet.name }} · {{ pet.species }}</h3>
-    <p>голод {{ pet.hunger }}/100 · {{ pet.mood }}</p>
-    <p class="muted small">Ви тут після 303 See Other. Натисніть F5: браузер повторить лише GET цієї картки,
-      а не POST форми. В інструментах розробника (F12 → Network) видно обидва запити.</p>
+    <p>{{ t('page.card_hunger') }} {{ pet.hunger }}/100 · {{ pet.mood }}</p>
+    <p class="muted small">{{ t('page.card_note') }}</p>
   </div>
-  <p><a href="/adopt">← ще одна форма</a> · <a href="/">до консолі</a></p>
+  <p><a href="/adopt">{{ t('page.another_form') }}</a> · <a href="/">{{ t('page.console') }}</a></p>
 </div>
 </body>
 </html>

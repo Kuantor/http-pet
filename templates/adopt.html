@@ -1,25 +1,24 @@
 <!doctype html>
-<html lang="uk">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HTTP Pet: усиновлення</title>
+<title>{{ t('page.adopt_title') }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <div class="page">
-  <h2>Звичайна HTML-форма</h2>
-  <p>Ця форма шле <code>POST /adopt</code> як <code>application/x-www-form-urlencoded</code>, а сервер відповідає
-    <b>303 See Other</b> на картку улюбленця. Браузер іде туди вже <b>GET</b>-ом, тож F5 на картці не заведе другого
-    улюбленця. Це шаблон Post/Redirect/Get.</p>
+  {% include "_langs.html" %}
+  <h2>{{ t('page.adopt_heading') }}</h2>
+  <p>{{ t('page.adopt_intro')|safe }}</p>
   <form method="post" action="/adopt">
-    <label>Токен (з відповіді <code>POST /login</code>)<input name="token" required></label>
-    <label>Ім’я<input name="name" required maxlength="20"></label>
-    <label>Вид
+    <label>{{ t('page.token_label')|safe }}<input name="token" required></label>
+    <label>{{ t('page.name') }}<input name="name" required maxlength="20"></label>
+    <label>{{ t('page.species') }}
       <select name="species">{% for s in species %}<option>{{ s }}</option>{% endfor %}</select></label>
-    <button class="primary">Усиновити</button>
+    <button class="primary">{{ t('page.adopt') }}</button>
   </form>
-  <p><a href="/">← до консолі</a></p>
+  <p><a href="/">{{ t('page.to_console') }}</a></p>
 </div>
 <script>
   try { const s = JSON.parse(localStorage.getItem("httppet.state") || "{}"); if (s.token) document.querySelector("[name=token]").value = s.token; } catch (e) {}

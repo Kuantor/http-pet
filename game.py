@@ -2,6 +2,10 @@
 
 Pure Python, no Flask: app.py turns HTTP requests into calls here. Time comes from a
 Clock, so the time machine (and the tests) can move it.
+
+The world keeps no text in any language. A mood is a key ("happy"), and a diary line is a
+time, a key and its values; app.py renders both in the language of the request that reads
+them (i18n.py), so the same diary can be read in English and in Ukrainian.
 """
 
 from __future__ import annotations
@@ -71,7 +75,7 @@ class Pet:
     happiness: int = 50
     toys: dict[int, str] = field(default_factory=dict)
     next_toy: int = 1
-    diary: list[str] = field(default_factory=list)
+    diary: list[tuple] = field(default_factory=list)     # (time, i18n key, values)
 
     def hunger(self, now: float) -> int:
         return int(min(100.0, self.base_hunger + (now - self.fed_at) / HUNGER_SECONDS))
@@ -91,22 +95,29 @@ class Pet:
         return f'"v{self.version}-h{self.hunger(now)}"'
 
     def mood(self, now: float) -> str:
+        """A key in i18n.TEXT under "mood."."""
         h = self.hunger(now)
         if self.asleep(now):
-            return "спить"
+            return "asleep"
         if h >= 80:
-            return "дуже голодний"
+            return "very_hungry"
         if h >= 50:
-            return "голодний"
-        return "щасливий" if self.happiness >= 50 else "сумний"
+            return "hungry"
+        return "happy" if self.happiness >= 50 else "sad"
 
-    def write(self, now: float, text: str):
-        self.diary.append(f"[{time.strftime('%H:%M:%S', time.localtime(now))}] {text}")
+    def write(self, now: float, key: str, **values):
+        """A diary line: a key in i18n.TEXT under "diary." and the values it needs."""
+        self.diary.append((time.strftime('%H:%M:%S', time.localtime(now)), key, values))
+
+    def diary_lines(self, say) -> list[str]:
+        """The diary in one language; say(key, **values) is i18n.say bound to it."""
+        return [f"[{t}] {say('diary.' + key, **values)}" for t, key, values in self.diary]
 
     def changed(self):
         self.version += 1
 
-    def to_json(self, now: float) -> dict:
+    def to_json(self, now: float, say=None) -> dict:
+        """The pet's representation; say(key) turns the mood into words (the key without it)."""
         base = f"/pets/{self.id}"
         return {
             "id": self.id,
@@ -114,7 +125,7 @@ class Pet:
             "species": self.species,
             "hunger": self.hunger(now),
             "happiness": self.happiness,
-            "mood": self.mood(now),
+            "mood": say("mood." + self.mood(now)) if say else self.mood(now),
             "asleep": self.asleep(now),
             "at_vet": self.at_vet(now),
             "place": self.place,
@@ -172,7 +183,7 @@ class World:
         now = self.now()
         pet = Pet(id=self.next_pet, owner=owner, name=name.strip(), species=species,
                   born=now, fed_at=now)
-        pet.write(now, f"{pet.name} з’являється на світ.")
+        pet.write(now, "born", name=pet.name)
         self.pets[pet.id] = pet
         self.next_pet += 1
         return pet

@@ -1,4 +1,5 @@
 // HTTP Pet console: build a request, guess its status code, read the raw exchange.
+// LANG and T come from index.html: the page's language and its texts (i18n.py, "js." keys).
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,10 @@ let lastXray = 0;
 let lastResponse = null;
 
 // --------------------------------------------------------------- helpers
+function tr(key, values) {
+  return T[key].replace(/\{(\w+)\}/g, (m, k) => (values && values[k] !== undefined ? values[k] : m));
+}
+
 function fill(text) {
   return text.replace(PH, (m, k) => (k === "n" ? String(state.n || 0) : (state[k] !== undefined ? state[k] : m)));
 }
@@ -72,8 +77,12 @@ function pretty(body, type) {
 
 // ---------------------------------------------------------------- sending
 async function rawSend(spec) {
+  // The game answers in the language the request names. Unless the form names one, the
+  // console names its own, so the X-ray shows Accept-Language like any other header.
+  const named = Object.keys(spec.headers || {}).some((k) => k.toLowerCase() === "accept-language");
+  const sent = named ? spec : { ...spec, headers: { ...spec.headers, "Accept-Language": LANG } };
   const r = await fetch("/console/send", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent),
   });
   const res = await r.json();
   capture(res.status, res.headers, res.body);
@@ -86,7 +95,7 @@ function showResponse(spec, res) {
   line.textContent = res.status_line;
   line.className = "status-line f" + family(res.status);
   $("resp-headers").textContent = res.headers.map(([k, v]) => `${k}: ${v}`).join("\n");
-  $("resp-body").textContent = pretty(res.body, res.content_type) || "(порожнє тіло)";
+  $("resp-body").textContent = pretty(res.body, res.content_type) || tr("empty_body");
   showFollow(spec, res);
   showPet(res);
   checkQuest(res.status);
@@ -110,9 +119,9 @@ async function send() {
 function judge(guess, actual) {
   score.tries += 1;
   let text, cls;
-  if (guess === actual) { score.points += 3; score.hits += 1; text = `Влучно: ${actual}! +3`; cls = "hit"; }
-  else if (family(guess) === family(actual)) { score.points += 1; text = `Сотня правильна: ${actual}, а не ${guess}. +1`; cls = "near"; }
-  else { text = `Прийшов ${actual}, а не ${guess}.`; cls = "miss"; }
+  if (guess === actual) { score.points += 3; score.hits += 1; text = tr("hit", { actual }); cls = "hit"; }
+  else if (family(guess) === family(actual)) { score.points += 1; text = tr("near", { actual, guess }); cls = "near"; }
+  else { text = tr("miss", { actual, guess }); cls = "miss"; }
   save("score", score);
   showScore();
   const v = $("verdict");
@@ -136,8 +145,8 @@ function nextRequest(spec, res) {
   const headers = { ...spec.headers };
   if (method === "GET") { delete headers["Content-Type"]; }
   return { method, path, headers, body: keep ? spec.body : null, why: keep
-    ? `${res.status}: той самий ${method} з тим самим тілом`
-    : `${res.status}: ${method}${method === "GET" && spec.method !== "GET" ? ", без тіла" : ""}` };
+    ? tr("follow_same", { status: res.status, method })
+    : `${res.status}: ${method}${method === "GET" && spec.method !== "GET" ? tr("no_body") : ""}` };
 }
 
 function showFollow(spec, res) {
@@ -167,17 +176,17 @@ function showPet(res) {
   card.hidden = false;
   $("brand-face").textContent = FACES[d.species] || "(?)";
   card.innerHTML = `<div class="face big">${esc(FACES[d.species] || "?")}</div>
-    <div><b>${esc(d.name)}</b> · ${esc(d.species)} · ${esc(d.mood)}${d.place === "grandma" ? " · у бабусі" : ""}
+    <div><b>${esc(d.name)}</b> · ${esc(d.species)} · ${esc(d.mood)}${d.place === "grandma" ? tr("at_grandma") : ""}
       <div class="bar"><span style="width:${d.hunger}%"></span></div>
-      <small>голод ${d.hunger}/100 · радість ${d.happiness}/100 · іграшок ${d.toys.length}</small></div>`;
+      <small>${esc(tr("pet_line", { hunger: d.hunger, happiness: d.happiness, toys: d.toys.length }))}</small></div>`;
 }
 
 // ------------------------------------------------------------- state bar
 function showState() {
   const bits = ["token", "pet", "toy", "egg", "etag"].filter((k) => state[k]).map(
-    (k) => `<span title="у шаблонах: {${k}}"><b>{${k}}</b> ${esc(k === "token" ? state[k].slice(0, 6) + "…" : state[k])}</span>`);
-  $("state").innerHTML = bits.length ? "Запам’ятала: " + bits.join(" ") + ' <button class="ghost" id="forget">забути</button>'
-    : '<span class="muted">Почніть з POST /login: консоль запам’ятає токен, id улюбленця й ETag.</span>';
+    (k) => `<span title="${esc(tr("placeholder", { name: "{" + k + "}" }))}"><b>{${k}}</b> ${esc(k === "token" ? state[k].slice(0, 6) + "…" : state[k])}</span>`);
+  $("state").innerHTML = bits.length ? esc(tr("remembered")) + " " + bits.join(" ") + ` <button class="ghost" id="forget">${esc(tr("forget"))}</button>`
+    : `<span class="muted">${esc(tr("start"))}</span>`;
   const f = $("forget");
   if (f) f.onclick = () => { Object.keys(state).forEach((k) => { if (k !== "world") delete state[k]; }); save("state", state); showState(); };
 }
@@ -190,7 +199,7 @@ function showScore() {
 
 // ----------------------------------------------------------------- codex
 async function refreshCodex() {
-  const r = await fetch("/codex");
+  const r = await fetch("/codex", { headers: { "Accept-Language": LANG } });
   const data = await r.json();
   if (state.world !== data.world) {        // the server restarted: old tokens and ids are dead
     Object.keys(state).forEach((k) => delete state[k]);
@@ -215,14 +224,14 @@ function showEntry(code) {
   const box = $("entry");
   box.hidden = false;
   const steps = e.steps.map((s, i) => `<li><code>${esc(s.method)} ${esc(s.path.length > 60 ? s.path.slice(0, 60) + "…" : s.path)}</code>
-      <button class="ghost load" data-i="${i}">у консоль</button></li>`).join("");
+      <button class="ghost load" data-i="${i}">${esc(tr("to_console"))}</button></li>`).join("");
   box.innerHTML = `<h3><span class="f${family(e.code)}">${e.code}</span> ${esc(e.reason)} ${e.seen ? "✓" : ""}</h3>
-    <p><b>Як отримати:</b> ${esc(e.how)}</p>
-    <p><b>Що означає:</b> ${esc(e.why)}</p>
+    <p><b>${esc(tr("how"))}</b> ${esc(e.how)}</p>
+    <p><b>${esc(tr("why"))}</b> ${esc(e.why)}</p>
     ${e.warn ? `<p class="warn">⚠ ${esc(e.warn)}</p>` : ""}
-    ${steps ? `<ol class="steps">${steps}</ol><button class="primary" id="run-recipe">Виконати рецепт</button>
+    ${steps ? `<ol class="steps">${steps}</ol><button class="primary" id="run-recipe">${esc(tr("run"))}</button>
       <div id="recipe-log" class="small"></div>` : ""}
-    <details><summary>curl (Git Bash)</summary><pre class="code">${esc(e.manual || ["N=$RANDOM   # TOKEN, PET, ETAG... беріть з відповідей"].concat(e.curl).join("\n"))}</pre></details>`;
+    <details><summary>curl (Git Bash)</summary><pre class="code">${esc(e.manual || [tr("curl_vars")].concat(e.curl).join("\n"))}</pre></details>`;
   box.querySelectorAll(".load").forEach((b) => {
     b.onclick = () => { state.n = state.n || rand(); loadForm(e.steps[parseInt(b.dataset.i, 10)]); window.scrollTo({ top: 0, behavior: "smooth" }); };
   });
@@ -261,9 +270,9 @@ async function pollXray() {
       const li = document.createElement("li");
       li.innerHTML = `<details><summary><span class="t">${esc(x.time)}</span>
         <span class="f${family(x.status)} st">${x.status}</span> <b>${esc(x.method)}</b> ${esc(x.path.slice(0, 80))}
-        <span class="src">${esc(x.source)}</span></summary>
-        <div class="raw"><div><h4>→ запит</h4><pre class="code">${esc(x.request)}</pre></div>
-        <div><h4>← відповідь</h4><pre class="code">${esc(x.response)}</pre></div></div></details>`;
+        <span class="src">${esc(tr(x.source === "console" ? "source_console" : "source_other"))}</span></summary>
+        <div class="raw"><div><h4>${esc(tr("xray_request"))}</h4><pre class="code">${esc(x.request)}</pre></div>
+        <div><h4>${esc(tr("xray_response"))}</h4><pre class="code">${esc(x.response)}</pre></div></div></details>`;
       list.prepend(li);
     });
     while (list.children.length > 100) list.lastChild.remove();
@@ -273,11 +282,11 @@ async function pollXray() {
 // ----------------------------------------------------------------- quest
 function showQuest() {
   const box = $("quest");
-  if (!quest) { box.innerHTML = '<span class="muted">Натисніть «Нове завдання».</span>'; return; }
+  if (!quest) { box.innerHTML = `<span class="muted">${esc(tr("press_new_quest"))}</span>`; return; }
   const e = codex.find((x) => x.code === quest.code);
   box.innerHTML = `<div class="big-code f${family(quest.code)}">${quest.code}</div>
     <div><b>${esc(e ? e.reason : "")}</b>${quest.hint && e ? `<p>${esc(e.how)}</p>` : ""}
-    ${quest.done ? '<p class="hit">Виконано!</p>' : ""}</div>`;
+    ${quest.done ? `<p class="hit">${esc(tr("done"))}</p>` : ""}</div>`;
 }
 
 function newQuest() {
