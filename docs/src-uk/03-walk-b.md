@@ -424,7 +424,7 @@ Authorization: Bearer {token}
 
 # Розділ 9. Щоденник {#ch9}
 
-Biscuit усе записував, українською:
+Biscuit усе записував:
 
 ```http-pet
 #expect 200

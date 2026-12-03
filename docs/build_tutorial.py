@@ -96,7 +96,9 @@ class Session:
 
     def fresh(self):
         game.secrets = FixedSecrets()
-        self.app = create_app(frozen_clock=True)
+        # Each edition shows the answers in its own language, as if every request had sent
+        # Accept-Language; the boxes leave that header out, and the guide says how to add it.
+        self.app = create_app(frozen_clock=True, lang="uk" if UK else "en")
         self.app.logger.disabled = True       # the Chaos Button's traceback is not news here
         self.app.extensions["world"].clock.base = START
         self.client = self.app.test_client()
@@ -186,7 +188,18 @@ def pretty(resp, lines: int | None) -> str:
 
 
 def head(resp) -> str:
-    return NL.join([f"HTTP/1.1 {resp.status}"] + [f"{k}: {v}" for k, v in resp.headers.items()])
+    """The status line and headers, minus the language lines: Content-Language and the
+    Accept-Language in Vary are on nearly every answer, and chapter 1 says so once."""
+    lines = [f"HTTP/1.1 {resp.status}"]
+    for k, v in resp.headers.items():
+        if k == "Content-Language":
+            continue
+        if k == "Vary":
+            v = ", ".join(x.strip() for x in v.split(",") if x.strip() != "Accept-Language")
+            if not v:
+                continue
+        lines.append(f"{k}: {v}")
+    return NL.join(lines)
 
 
 def run_block(s: Session, b: dict) -> dict:
@@ -370,7 +383,7 @@ def codex_html(counter) -> str:
                    f'{esc(codex.reason(e.code))}</h3><p class="cx-how"><b>{UI["how"]}:</b> {esc(how)}</p>'
                    f'<p class="cx-why"><b>{UI["meaning"]}:</b> {esc(meaning)}</p>')
         if not e.steps:
-            out.append(f'<div class="ex"><div class="lbl">curl -v</div><pre class="cmd">{esc(e.manual)}</pre></div></div>')
+            out.append(f'<div class="ex"><div class="lbl">curl -v</div><pre class="cmd">{esc(e.manual["uk" if UK else "en"])}</pre></div></div>')
             continue
         s = Session()
         s.state["n"] = "7"                    # recipes name pets Murchyk{n}

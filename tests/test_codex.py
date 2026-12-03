@@ -136,7 +136,8 @@ def test_xray_records_game_requests_but_not_its_own():
     c.get("/codex")
     c.post("/console/send", json={"method": "GET", "path": "/pets"})
     entries = c.get("/xray").get_json()["entries"]
-    assert [(x["path"], x["source"]) for x in entries] == [("/coffee", "curl / інше"), ("/pets", "консоль")]
+    # The source is a code since the game has two languages; the console names it in words.
+    assert [(x["path"], x["source"]) for x in entries] == [("/coffee", "other"), ("/pets", "console")]
     assert entries[0]["request"].startswith("GET /coffee HTTP/1.1")
     assert entries[0]["response"].startswith("HTTP/1.1 418 I'm a teapot")
     assert '"error":418' in entries[0]["response"]   # the body of an error, not a placeholder

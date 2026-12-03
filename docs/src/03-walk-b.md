@@ -424,7 +424,7 @@ Authorization: Bearer {token}
 
 # Chapter 9. The Diary {#ch9}
 
-Biscuit has been writing everything down, in Ukrainian:
+Biscuit has been writing everything down:
 
 ```http-pet
 #expect 200
@@ -440,7 +440,7 @@ GET /pets/1/diary
 Range: bytes=0-24
 ```
 
-**206 Partial Content**. `Content-Range: bytes 0-24/…` names the slice and the total length, and `Accept-Ranges: bytes` advertises that ranges work. Ranges count **bytes**, not characters. A Cyrillic letter is two bytes in UTF-8, so a range can cut a letter in half.
+**206 Partial Content**. `Content-Range: bytes 0-24/…` names the slice and the total length, and `Accept-Ranges: bytes` advertises that ranges work. Ranges count **bytes**, not characters. Read the same diary in Ukrainian, and every Cyrillic letter is two bytes in UTF-8, so a range can cut a letter in half.
 
 Past the end:
 
@@ -598,7 +598,7 @@ GET /pets/2
 GET /pets/1
 ```
 
-Hunger 100, mood *дуже голодний* ("very hungry"). Feed the cat before it's too late:
+Hunger 100, mood *very hungry*. Feed the cat before it's too late:
 
 ```http-pet
 #expect 200

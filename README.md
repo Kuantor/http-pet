@@ -27,6 +27,16 @@ $env:PORT = "5001"; python app.py
 
 Стан гри живе в пам’яті: перезапуск сервера — це новий світ.
 
+## Мова / Language
+
+Гра говорить українською та англійською. Консоль перемикається кнопками **УКР / EN** у кутку. API обирає мову за заголовком `Accept-Language` і називає обрану в `Content-Language`; запит без мови (як у curl) отримує англійську. Щоб curl отримував українську, додайте `-H "Accept-Language: uk"` або запустіть гру з українською за замовчуванням:
+
+```powershell
+$env:PET_LANG = "uk"; python app.py
+```
+
+The game speaks English and Ukrainian. Switch the console with **УКР / EN** in the corner; the API picks its language from `Accept-Language` (English when a request names none) and names it in `Content-Language`.
+
 ## Перші кроки з curl (Git Bash)
 
 У PowerShell 5.1 `curl` — це псевдонім `Invoke-WebRequest`, а лапки всередині JSON губляться. Беріть Git Bash або `curl.exe`.

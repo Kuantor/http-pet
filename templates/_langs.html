@@ -1,0 +1,9 @@
+{# The language switch: it sets the lang cookie, and the page reloads in that language. #}
+<span class="langs" role="group" aria-label="{{ t('ui.lang_switch') }}">
+  {%- for code, name in langs.items() %}<button type="button" class="ghost{% if code == lang %} on{% endif %}" data-lang="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endfor -%}
+</span>
+<script>
+  document.querySelectorAll("[data-lang]").forEach((b) => {
+    b.onclick = () => { document.cookie = "lang=" + b.dataset.lang + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
+  });
+</script>

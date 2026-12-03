@@ -43,8 +43,8 @@ Every example below was **run against the real game** while this guide was being
 - sometimes a **request** box, the raw text curl puts on the wire;
 - a **response** box, which is what `curl -i` prints.
 
-Three simplifications keep the boxes short. The `Date` and `Server` headers are left out. JSON bodies are pretty-printed, where the server sends them on one line. A long body may be cut, which is marked with `…`.
+Four simplifications keep the boxes short. The `Date` and `Server` headers are left out. So are the two language lines, described in the next paragraph. JSON bodies are pretty-printed, where the server sends them on one line. A long body may be cut, which is marked with `…`.
 
-The game's own messages are in **Ukrainian**, because the game is. The text around each example explains in English what the message says.
+The game speaks **English and Ukrainian**, and it chooses the way HTTP does. A request names the languages it wants in `Accept-Language`; an answer that says anything names the language it chose in `Content-Language`, and adds `Accept-Language` to `Vary`, because another request could get other words. A request that names no language gets English. curl sends none, so the examples here are in English, and so is what you get when you replay them. Send `-H "Accept-Language: uk"` to hear the same game in Ukrainian. The console's switch in the corner does the same for every request it sends.
 
 The examples form **one continuous story**: the pet adopted in chapter 2 is the one fed in chapter 4, and so on. If you replay them in order on a fresh server, you will get the same answers, with two exceptions. The tokens will differ. And the clock in this guide stood still between examples, while yours keeps running. Where an answer depends on time, such as the ten seconds between meals, the text says so. The Time Machine lets you catch up whenever you need to.

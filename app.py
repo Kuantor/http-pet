@@ -4,6 +4,10 @@
 
 Three layers in one app: the pet API (play with curl or the console), a guess-the-response
 game in the web console, and an X-ray of every raw request and response.
+
+Two languages, English and Ukrainian (i18n.py): the API answers in the one Accept-Language
+names, English without it (PET_LANG=uk python app.py changes that), and says which one it
+chose in Content-Language.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.http import HTTP_STATUS_CODES
 
 import codex
+import i18n
 from game import (BANNED_NAMES, EGG_SECONDS, FEED_COOLDOWN, KITCHEN_CLEANING, MAX_TOYS, MENU,
                   NAME_CHARS, PLACES, PREMIUM_PRICE, SHOP_CLOSED, SLEEP_SECONDS, SPECIES,
                   VET_SECONDS, Clock, World)
@@ -33,12 +38,8 @@ MAX_HEADERS = 8192
 MAX_BODY = 1024
 # RFC 9110 renamed a few reason phrases; Werkzeug still prints some of the old ones.
 REASONS = {413: "Content Too Large", 422: "Unprocessable Content", 418: "I'm a teapot"}
-MESSAGES = {
-    404: "Такої адреси немає.",
-    405: "Цей метод тут не підтримується; дозволені — у заголовку Allow.",
-    413: f"Тіло більше за {MAX_BODY} байтів (MAX_CONTENT_LENGTH).",
-    500: "Сервер упав: необроблений виняток. Деталі — у консолі сервера, а не у відповіді.",
-}
+MESSAGES = {404: "err.404", 405: "err.405", 413: "err.413", 416: "err.416", 500: "err.500"}   # keys in i18n.TEXT
+PAGES = {"console", "adopt_form", "adopt", "pet_card"}   # HTML pages: the lang cookie comes first
 FACES = {"cat": "(=^.^=)", "dog": "U・ᴥ・U", "dragon": "<(°∀°)>~~", "axolotl": "~(°o°)~", "hamster": "(•ㅅ•)"}
 COLORS = {"cat": "#F59A63", "dog": "#C8A27A", "dragon": "#6FCF97", "axolotl": "#F7A8C8", "hamster": "#E8C547"}
 
@@ -55,8 +56,11 @@ def fail(code: int, message: str, **headers):
     abort(resp)
 
 
-def create_app(frozen_clock: bool = False) -> Flask:
+def create_app(frozen_clock: bool = False, lang: str | None = None) -> Flask:
+    """lang: the language for requests that name none (default: PET_LANG, else English)."""
     app = Flask(__name__)
+    default = i18n.default_lang(lang)
+    app.config["DEFAULT_LANG"] = default
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY
     app.config["PROPAGATE_EXCEPTIONS"] = False   # the chaos button must come back as a 500
     app.json.ensure_ascii = False
@@ -68,60 +72,69 @@ def create_app(frozen_clock: bool = False) -> Flask:
     ids = itertools.count(1)
 
     # ----------------------------------------------------------------- helpers
+    def t(key: str, **values) -> str:
+        """A text in this request's language. Saying anything marks the response as being
+        in that language: record() then adds Content-Language and Vary: Accept-Language."""
+        g.said = True
+        return i18n.say(g.get("lang", default), key, **values)
+
+    def pet_json(pet, now) -> dict:
+        return pet.to_json(now, t)
+
     def player():
         auth = request.headers.get("Authorization", "")
         token = auth[7:].strip() if auth.startswith("Bearer ") else None
         p = world.players.get(token) if token else None
         if not p:
-            fail(401, "Потрібен токен: POST /login, а потім заголовок Authorization: Bearer <token>.",
+            fail(401, t("err.token"),
                  WWW_Authenticate='Bearer realm="http-pet"')
         return p
 
     def find_pet(pid: int, now: float):
         pet = world.pets.get(pid)
         if not pet:
-            fail(404, f"Улюбленця {pid} немає.")
+            fail(404, t("err.no_pet", pid=pid))
         if pet.ran_away(now):
-            fail(410, f"{pet.name} утік: його ніхто не годував понад годину. Він був, але його більше немає.")
+            fail(410, t("err.ran_away", name=pet.name))
         return pet
 
     def own(pet, p):
         if pet.owner != p.token:
-            fail(403, "Це чужий улюбленець: хто ви, сервер знає, але вам не можна.")
+            fail(403, t("err.not_yours"))
 
     def not_at_vet(pet, now):
         if pet.at_vet(now):
-            fail(423, f"{pet.name} у ветеринара: ресурс заблокований.", Retry_After=math.ceil(pet.vet_until - now))
+            fail(423, t("err.at_vet", name=pet.name), Retry_After=math.ceil(pet.vet_until - now))
 
     def body_json(types=("application/json",)) -> dict:
         ct = request.mimetype or ""
         if ct not in types:
-            fail(415, f"Очікую Content-Type: {' або '.join(types)}, а прийшов {ct or 'без Content-Type'}.")
+            fail(415, t("err.content_type", types=t("word.or").join(types), got=ct or t("word.no_content_type")))
         try:
             data = json.loads(request.get_data(as_text=True) or "null")
         except ValueError:
-            fail(400, "Тіло — не JSON: сервер не може його розібрати.")
+            fail(400, t("err.not_json"))
         if not isinstance(data, dict):
-            fail(400, "Очікую JSON-об’єкт у фігурних дужках.")
+            fail(400, t("err.not_object"))
         return data
 
     def check_name(name, except_id=None) -> str:
         if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 20
                 or not set(name.lower()) <= NAME_CHARS):
-            fail(422, "Ім’я — рядок з 1–20 літер, цифр, пробілів, дефісів чи апострофів.")
+            fail(422, t("err.bad_name"))
         if name.strip().lower() in BANNED_NAMES:
-            fail(451, "Це ім’я заборонене Міністерством магії. (Код 451 названо на честь «451° за Фаренгейтом».)")
+            fail(451, t("err.banned_name"))
         if world.name_taken(name, except_id):
-            fail(409, f"Ім’я {name.strip()} уже зайняте іншим улюбленцем.")
+            fail(409, t("err.name_taken", name=name.strip()))
         return name.strip()
 
     def check_species(species) -> str:
         if species not in SPECIES:
-            fail(422, f"Невідомий вид. Можна: {', '.join(sorted(SPECIES))}.")
+            fail(422, t("err.species", allowed=", ".join(sorted(SPECIES))))
         return species
 
     def pet_response(pet, now, code=200):
-        resp = jsonify(pet.to_json(now))
+        resp = jsonify(pet_json(pet, now))
         resp.status_code = code
         resp.headers["ETag"] = pet.etag(now)
         return resp
@@ -140,17 +153,21 @@ def create_app(frozen_clock: bool = False) -> Flask:
         world.lock.acquire()
         # A count, not a flag: /console/send runs a nested request that shares this `g`.
         g.locks = g.get("locks", 0) + 1
+        # The language: the pages' switch (a cookie) first, then Accept-Language, then the default.
+        cookie = request.cookies.get("lang") if request.endpoint in PAGES else None
+        g.lang = cookie if cookie in i18n.LANGS else i18n.negotiate(request.accept_languages, default)
+        g.said = False
         if request.method not in KNOWN_METHODS:
-            fail(501, f"Метод {request.method} серверу невідомий взагалі (на відміну від 405, де метод відомий, але тут не дозволений).")
+            fail(501, t("err.method", method=request.method))
         if len(request.full_path) > MAX_URI:
-            fail(414, f"URI довший за {MAX_URI} символів.")
+            fail(414, t("err.uri", n=MAX_URI))
         if sum(len(k) + len(v) + 4 for k, v in request.headers.items()) > MAX_HEADERS:
-            fail(431, f"Заголовки разом більші за {MAX_HEADERS} байтів.")
+            fail(431, t("err.headers", n=MAX_HEADERS))
         expect = request.headers.get("Expect")
         if expect and expect.strip().lower() != "100-continue":
-            fail(417, f"Очікування «{expect}» сервер виконати не може; він знає лише 100-continue.")
+            fail(417, t("err.expect", expect=expect))
         if request.headers.get("X-Game-Version", "").strip() == "1":
-            fail(426, "Клієнт версії 1 застарів: оновіться до протоколу pet-protocol/2.",
+            fail(426, t("err.upgrade"),
                  Upgrade="pet-protocol/2")
 
     @app.teardown_request
@@ -164,7 +181,8 @@ def create_app(frozen_clock: bool = False) -> Flask:
         if e.response is not None:            # raised by fail(): already a JSON response
             return e.response
         resp = e.get_response()               # keeps Allow (405), Content-Range (416) and the like
-        body = {"error": e.code, "reason": reason(e.code), "message": MESSAGES.get(e.code, e.description)}
+        message = t(MESSAGES[e.code], n=MAX_BODY) if e.code in MESSAGES else e.description
+        body = {"error": e.code, "reason": reason(e.code), "message": message}
         resp.set_data(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
         resp.mimetype = "application/json"
         return resp
@@ -173,12 +191,12 @@ def create_app(frozen_clock: bool = False) -> Flask:
         line = f"{request.method} {request.full_path.rstrip('?')} {request.environ.get('SERVER_PROTOCOL', 'HTTP/1.1')}"
         lines = [line] + [f"{k}: {v}" for k, v in request.headers.items()]
         if request.content_length and request.content_length > MAX_BODY:
-            body = f"[тіло на {request.content_length} байтів не читалося]"
+            body = t("raw.unread", n=request.content_length)
         else:
             try:
                 body = request.get_data(cache=True, as_text=True)
             except HTTPException:
-                body = "[тіло не прочитано]"
+                body = t("raw.not_read")
         return NL.join(lines) + NL + NL + body[:3000]
 
     def raw_response(resp: Response) -> str:
@@ -186,9 +204,9 @@ def create_app(frozen_clock: bool = False) -> Flask:
         # A response raised through abort(resp) arrives as a ClosingIterator; get_data()
         # buffers it safely. Only a passthrough (a file) cannot be read twice.
         if resp.direct_passthrough:
-            body = "[потік]"
+            body = t("raw.stream")
         elif resp.mimetype == "text/html":
-            body = f"[HTML, {resp.content_length or len(resp.get_data())} байтів]"
+            body = t("raw.html", n=resp.content_length or len(resp.get_data()))
         else:
             body = resp.get_data().decode("utf-8", "replace")
         return NL.join(lines) + NL + NL + body[:3000]
@@ -197,6 +215,12 @@ def create_app(frozen_clock: bool = False) -> Flask:
     def record(resp: Response):
         # Werkzeug prints "201 CREATED" when only status_code is set; use the RFC's phrase.
         resp.status = f"{resp.status_code} {reason(resp.status_code)}"
+        # A response that says something in a language names it. /console/send is skipped:
+        # its nested request shares this `g`, and the request it ran has said it already.
+        if g.get("said") and request.endpoint != "console_send":
+            resp.headers["Content-Language"] = g.lang
+            if request.endpoint not in PAGES:
+                resp.vary.add("Accept-Language")
         path = request.path
         if path == "/" or path.startswith(INTERNAL):
             return resp
@@ -204,7 +228,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         xray.append({
             "id": next(ids),
             "time": time.strftime("%H:%M:%S"),
-            "source": request.environ.get("httppet.source", "curl / інше"),
+            "source": request.environ.get("httppet.source", "other"),   # the console names it
             "method": request.method,
             "path": request.full_path.rstrip("?"),
             "status": resp.status_code,
@@ -219,16 +243,16 @@ def create_app(frozen_clock: bool = False) -> Flask:
         data = body_json()
         name = data.get("name")
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 20:
-            fail(422, "Потрібне поле name: рядок з 1–20 символів.")
+            fail(422, t("err.login_name"))
         p = world.login(name)
         return {"token": p.token, "name": p.name, "coins": p.coins,
-                "hint": "Додавайте до запитів заголовок Authorization: Bearer <token>."}
+                "hint": t("msg.login_hint")}
 
     # -------------------------------------------------------------------- pets
     @app.get("/pets")
     def list_pets():
         now = world.now()
-        pets = [p.to_json(now) for p in world.pets.values() if not p.ran_away(now)]
+        pets = [pet_json(p, now) for p in world.pets.values() if not p.ran_away(now)]
         return jsonify(pets=pets, count=len(pets))
 
     @app.post("/pets")
@@ -236,7 +260,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         p = player()
         chunked = "chunked" in request.headers.get("Transfer-Encoding", "").lower()
         if request.headers.get("Content-Length") is None and not chunked:
-            fail(411, "Немає Content-Length: сервер не знає, скільки байтів тіла чекати.")
+            fail(411, t("err.no_length"))
         data = body_json()
         name = check_name(data.get("name"))
         species = check_species(data.get("species", "cat"))
@@ -250,26 +274,26 @@ def create_app(frozen_clock: bool = False) -> Flask:
         now = world.now()
         pet = find_pet(pid, now)
         if pet.place == "grandma":
-            resp = jsonify(message=f"{pet.name} тимчасово в бабусі.")
+            resp = jsonify(message=t("msg.at_grandma", name=pet.name))
             resp.status_code = 302
             resp.headers["Location"] = f"/grandma/pets/{pid}"
             return resp
         if "Accept" in request.headers:
             kind = request.accept_mimetypes.best_match(["application/json", "text/plain"])
             if kind is None:
-                fail(406, "Можу віддати лише application/json або text/plain.")
+                fail(406, t("err.pet_formats"))
         else:
             kind = "application/json"
         etag = pet.etag(now)
         if request.if_none_match.contains_weak(etag.strip('"')):
             resp = Response(status=304)
         elif kind == "text/plain":
-            d = pet.to_json(now)
-            card = [FACES[pet.species], f"{d['name']} ({d['species']})", f"голод: {d['hunger']}/100",
-                    f"настрій: {d['mood']}", f"іграшки: {len(d['toys'])}"]
+            d = pet_json(pet, now)
+            card = [FACES[pet.species], f"{d['name']} ({d['species']})", t("card.hunger", n=d["hunger"]),
+                    t("card.mood", mood=d["mood"]), t("card.toys", n=len(d["toys"]))]
             resp = Response(NL.join(card) + NL, mimetype="text/plain")
         else:
-            resp = jsonify(pet.to_json(now))
+            resp = jsonify(pet_json(pet, now))
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "no-cache"
         resp.headers["Vary"] = "Accept"
@@ -285,21 +309,21 @@ def create_app(frozen_clock: bool = False) -> Flask:
         data = body_json(("application/merge-patch+json", "application/json"))
         if_match = request.headers.get("If-Match")
         if not if_match:
-            fail(428, "Цей ресурс змінюється сам (голод росте). Надішліть If-Match з ETag, щоб не затерти чужу зміну.")
+            fail(428, t("err.need_if_match"))
         if if_match.strip() != "*" and not request.if_match.contains(pet.etag(now).strip('"')):
-            fail(412, f"ETag уже {pet.etag(now)}: улюбленець змінився, поки ви думали. Зробіть GET і повторіть.",
+            fail(412, t("err.stale_etag", etag=pet.etag(now)),
                  ETag=pet.etag(now))
         unknown = set(data) - {"name", "species"}
         if unknown:
-            fail(422, f"Змінювати можна лише name і species, а не {', '.join(sorted(unknown))}.")
+            fail(422, t("err.patch_fields", fields=", ".join(sorted(unknown))))
         if "name" in data:
             if data["name"] is None:
-                fail(422, "Ім’я не можна видалити (null у merge patch видаляє поле).")
+                fail(422, t("err.name_null"))
             pet.name = check_name(data["name"], pet.id)
         if "species" in data:
             pet.species = check_species(data["species"])
         pet.changed()
-        pet.write(now, f"Тепер мене звуть {pet.name}, і я {pet.species}.")
+        pet.write(now, "renamed", name=pet.name, species=pet.species)
         return pet_response(pet, now)
 
     @app.put("/pets/<int:pid>/name")
@@ -312,7 +336,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         data = body_json()
         pet.name = check_name(data.get("name"), pet.id)
         pet.changed()
-        pet.write(now, f"Нове ім’я: {pet.name}.")
+        pet.write(now, "new_name", name=pet.name)
         return "", 204, {"ETag": pet.etag(now)}
 
     @app.put("/pets/<int:pid>/place")
@@ -323,10 +347,10 @@ def create_app(frozen_clock: bool = False) -> Flask:
         own(pet, p)
         place = body_json().get("place")
         if place not in PLACES:
-            fail(422, f"Місце: {' або '.join(sorted(PLACES))}.")
+            fail(422, t("err.place", places=t("word.or").join(sorted(PLACES))))
         pet.place = place
         pet.changed()
-        pet.write(now, "Їду до бабусі!" if place == "grandma" else "Я вдома.")
+        pet.write(now, "to_grandma" if place == "grandma" else "home")
         return "", 204
 
     @app.get("/grandma/pets/<int:pid>")
@@ -334,9 +358,9 @@ def create_app(frozen_clock: bool = False) -> Flask:
         now = world.now()
         pet = find_pet(pid, now)
         if pet.place != "grandma":
-            fail(404, f"Бабуся каже: {pet.name} не в мене, шукайте вдома, /pets/{pid}.")
-        d = pet.to_json(now)
-        d["grandma"] = "Їсть пиріжки. Щоб повернути: PUT /pets/{id}/place з {\"place\": \"home\"}.".replace("{id}", str(pid))
+            fail(404, t("err.not_at_grandma", name=pet.name, pid=pid))
+        d = pet_json(pet, now)
+        d["grandma"] = t("msg.grandma", pid=pid)
         return d
 
     @app.delete("/pets/<int:pid>")
@@ -345,7 +369,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         now = world.now()
         pet = world.pets.get(pid)
         if not pet:
-            fail(404, f"Улюбленця {pid} немає: можливо, ви його вже відпустили.")
+            fail(404, t("err.released", pid=pid))
         own(pet, p)
         del world.pets[pid]
         return "", 204
@@ -356,30 +380,30 @@ def create_app(frozen_clock: bool = False) -> Flask:
         now = world.now()
         pet = find_pet(pid, now)
         if may_redirect and world.kitchen_cleaning():
-            resp = jsonify(message="Кухню миють. Годуйте на кухні №2: тим самим методом і з тим самим тілом.")
+            resp = jsonify(message=t("msg.kitchen_2"))
             resp.status_code = 307
             resp.headers["Location"] = f"/kitchen-2/pets/{pid}/feed"
             return resp
         own(pet, p)
         not_at_vet(pet, now)
         if pet.asleep(now):
-            fail(409, f"{pet.name} спить: запит конфліктує зі станом ресурсу. Зачекайте, поки прокинеться.")
+            fail(409, t("err.asleep", name=pet.name))
         data = body_json()
         wait = FEED_COOLDOWN - (now - pet.last_meal)
         if wait > 0:
-            fail(429, f"Не так часто: між годуваннями {FEED_COOLDOWN} секунд.", Retry_After=math.ceil(wait))
+            fail(429, t("err.too_often", n=FEED_COOLDOWN), Retry_After=math.ceil(wait))
         food = data.get("food")
         if food not in MENU:
-            fail(422, f"Такого в меню немає. Меню: {', '.join(MENU)}.")
+            fail(422, t("err.menu", menu=", ".join(MENU)))
         if food == "premium":
             if p.premium < 1:
-                fail(409, "Преміум-корму немає в запасах: купіть у магазині, POST /shop/premium.")
+                fail(409, t("err.no_premium"))
             p.premium -= 1
         pet.base_hunger = max(0, pet.hunger(now) - MENU[food])
         pet.fed_at = pet.last_meal = now
         pet.happiness = min(100, pet.happiness + 5)
         pet.changed()
-        pet.write(now, f"Смачно: {food}!" + (" (на кухні №2)" if not may_redirect else ""))
+        pet.write(now, "yum" if may_redirect else "yum_kitchen_2", food=food)
         return pet_response(pet, now)
 
     @app.post("/pets/<int:pid>/feed")
@@ -393,7 +417,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
     @app.post("/kitchen/cleaning")
     def start_cleaning():
         world.kitchen_until = world.now() + KITCHEN_CLEANING
-        return accepted("/kitchen", f"Кухню миють {KITCHEN_CLEANING} секунд.", KITCHEN_CLEANING)
+        return accepted("/kitchen", t("msg.cleaning", n=KITCHEN_CLEANING), KITCHEN_CLEANING)
 
     @app.get("/kitchen")
     def kitchen():
@@ -409,8 +433,8 @@ def create_app(frozen_clock: bool = False) -> Flask:
         own(pet, p)
         pet.asleep_until = now + SLEEP_SECONDS
         pet.changed()
-        pet.write(now, "Хр-р-р…")
-        return accepted(f"/pets/{pid}/sleep", f"{pet.name} засинає на {SLEEP_SECONDS} секунд.", SLEEP_SECONDS)
+        pet.write(now, "sleep")
+        return accepted(f"/pets/{pid}/sleep", t("msg.sleeping", name=pet.name, n=SLEEP_SECONDS), SLEEP_SECONDS)
 
     @app.get("/pets/<int:pid>/sleep")
     def sleep_status(pid):
@@ -427,8 +451,8 @@ def create_app(frozen_clock: bool = False) -> Flask:
         own(pet, p)
         pet.vet_until = now + VET_SECONDS
         pet.changed()
-        pet.write(now, "Ветеринар каже: здоровий!")
-        return accepted(f"/pets/{pid}/vet", f"{pet.name} у ветеринара {VET_SECONDS} секунд.", VET_SECONDS)
+        pet.write(now, "vet")
+        return accepted(f"/pets/{pid}/vet", t("msg.vet", name=pet.name, n=VET_SECONDS), VET_SECONDS)
 
     @app.get("/pets/<int:pid>/vet")
     def vet_status(pid):
@@ -452,14 +476,14 @@ def create_app(frozen_clock: bool = False) -> Flask:
         not_at_vet(pet, now)
         toy = body_json().get("toy")
         if not isinstance(toy, str) or not 1 <= len(toy.strip()) <= 30:
-            fail(422, "Потрібне поле toy: рядок з 1–30 символів.")
+            fail(422, t("err.toy_field"))
         if len(pet.toys) >= MAX_TOYS:
-            fail(507, f"Коробка з іграшками повна: {MAX_TOYS} максимум. Звільніть місце: DELETE /pets/{pid}/toys/<n>.")
+            fail(507, t("err.toy_box", max=MAX_TOYS, pid=pid))
         tid = pet.next_toy
         pet.next_toy += 1
         pet.toys[tid] = toy.strip()
         pet.changed()
-        pet.write(now, f"Нова іграшка: {toy.strip()}.")
+        pet.write(now, "toy", toy=toy.strip())
         resp = jsonify(id=tid, toy=toy.strip())
         resp.status_code = 201
         resp.headers["Location"] = f"/pets/{pid}/toys/{tid}"
@@ -469,7 +493,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
     def get_toy(pid, tid):
         pet = find_pet(pid, world.now())
         if tid not in pet.toys:
-            fail(404, f"Іграшки {tid} немає.")
+            fail(404, t("err.no_toy", tid=tid))
         return {"id": tid, "toy": pet.toys[tid]}
 
     @app.delete("/pets/<int:pid>/toys/<int:tid>")
@@ -478,7 +502,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         pet = find_pet(pid, world.now())
         own(pet, p)
         if tid not in pet.toys:
-            fail(404, f"Іграшки {tid} немає.")
+            fail(404, t("err.no_toy", tid=tid))
         del pet.toys[tid]
         pet.changed()
         return "", 204
@@ -491,13 +515,13 @@ def create_app(frozen_clock: bool = False) -> Flask:
         own(pet, p)
         not_at_vet(pet, now)
         if pet.asleep(now):
-            fail(409, f"{pet.name} спить: погратися не вийде.")
+            fail(409, t("err.asleep_play", name=pet.name))
         if not pet.toys:
-            fail(409, f"Немає іграшок: спершу POST /pets/{pid}/toys.")
+            fail(409, t("err.no_toys", pid=pid))
         p.coins += 1
         pet.happiness = min(100, pet.happiness + 10)
         pet.changed()
-        pet.write(now, "Гралися! +1 монета.")
+        pet.write(now, "played")
         return {"coins": p.coins, "happiness": pet.happiness}
 
     @app.post("/playground/reset")
@@ -513,7 +537,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
     @app.get("/pets/<int:pid>/diary")
     def diary(pid):
         pet = find_pet(pid, world.now())
-        text = NL.join(pet.diary) + NL
+        text = NL.join(pet.diary_lines(t)) + NL
         resp = Response(text, mimetype="text/plain")
         # Werkzeug answers Range with 206 Partial Content, or 416 when the range is past the end.
         return resp.make_conditional(request, accept_ranges=True, complete_length=len(text.encode("utf-8")))
@@ -526,14 +550,14 @@ def create_app(frozen_clock: bool = False) -> Flask:
         offers = ["image/svg+xml", "text/plain", "application/json"]
         accept = request.headers.get("Accept", "").strip()
         if accept in ("", "*/*"):
-            resp = jsonify(message="Є кілька представлень: оберіть потрібне заголовком Accept.",
+            resp = jsonify(message=t("msg.choices"),
                            choices=[{"type": t, "href": f"/pets/{pid}/photo"} for t in offers])
             resp.status_code = 300
             resp.headers["Vary"] = "Accept"
             return resp
         kind = request.accept_mimetypes.best_match(offers)
         if kind is None:
-            fail(406, f"Фото буває лише як {', '.join(offers)}.")
+            fail(406, t("err.photo_formats", formats=", ".join(offers)))
         if kind == "application/json":
             resp = jsonify(species=pet.species, face=FACES[pet.species], color=COLORS[pet.species])
         elif kind == "text/plain":
@@ -559,13 +583,13 @@ def create_app(frozen_clock: bool = False) -> Flask:
         name = check_name(data.get("name"))
         species = check_species(data.get("species", "dragon"))
         egg = world.lay_egg(p.token, name, species)
-        return accepted(f"/eggs/{egg.id}", f"Яйце висиджується {EGG_SECONDS} секунд. Запитуйте Location.", EGG_SECONDS)
+        return accepted(f"/eggs/{egg.id}", t("msg.egg", n=EGG_SECONDS), EGG_SECONDS)
 
     @app.get("/eggs/<eid>")
     def egg_status(eid):
         egg = world.eggs.get(eid)
         if not egg:
-            fail(404, f"Яйця {eid} немає.")
+            fail(404, t("err.no_egg", eid=eid))
         now = world.now()
         if egg.pet_id is None:
             left = EGG_SECONDS - (now - egg.laid)
@@ -584,24 +608,24 @@ def create_app(frozen_clock: bool = False) -> Flask:
     def shop_open():
         if world.shop_closed():
             left = math.ceil(world.shop_closed_until - world.now())
-            fail(503, f"Магазин зачинений на переоблік. Поверніться за {left} с.", Retry_After=left)
+            fail(503, t("err.shop_closed", n=left), Retry_After=left)
 
     @app.get("/shop")
     def shop():
         shop_open()
         return {"premium": {"price": PREMIUM_PRICE, "buy": "POST /shop/premium"},
-                "coins": "монети дають за гру: POST /pets/<id>/play"}
+                "coins": t("msg.shop_coins")}
 
     @app.post("/shop/premium")
     def buy_premium():
         p = player()
         shop_open()
         if p.coins < PREMIUM_PRICE:
-            fail(402, f"Потрібно {PREMIUM_PRICE} монети, у вас {p.coins}. Монети — за гру: POST /pets/<id>/play.")
+            fail(402, t("err.coins", price=PREMIUM_PRICE, coins=p.coins))
         p.coins -= PREMIUM_PRICE
         p.premium += 1
         world.shop_closed_until = world.now() + SHOP_CLOSED
-        return {"coins": p.coins, "premium": p.premium, "message": "Куплено! Магазин зачиняється на переоблік."}
+        return {"coins": p.coins, "premium": p.premium, "message": t("msg.bought")}
 
     # --------------------------------------------------- redirects and easter eggs
     @app.route("/pet/<path:rest>", methods=ALL_METHODS)
@@ -620,47 +644,51 @@ def create_app(frozen_clock: bool = False) -> Flask:
 
     @app.route("/coffee", methods=ALL_METHODS)
     def coffee():
-        fail(418, "Я чайник: каву не варю. (RFC 2324, першоквітневий жарт 1998 року.)")
+        fail(418, t("err.teapot"))
 
     @app.post("/chaos")
     def chaos():
-        raise RuntimeError("Кнопку «хаос» натиснуто: це навмисний виняток.")
+        raise RuntimeError("The chaos button was pressed: a deliberate exception.")
 
     @app.get("/weather")
     def weather():
         city = request.args.get("city", "").strip().lower()
         if not city:
-            fail(400, "Потрібен параметр ?city=, наприклад /weather?city=kyiv.")
+            fail(400, t("err.city"))
         if city == "atlantis":
-            fail(502, "Upstream-сервіс погоди для Атлантиди повернув сміття замість JSON.")
+            fail(502, t("err.atlantis"))
         if city == "pluto":
-            fail(504, "Upstream-сервіс погоди для Плутона не відповів вчасно.")
-        forecasts = ["сонячно", "дощ", "сніг", "туман", "вітряно"]
-        return {"city": city, "forecast": forecasts[sum(map(ord, city)) % len(forecasts)],
-                "note": "Спробуйте ще city=atlantis і city=pluto."}
+            fail(504, t("err.pluto"))
+        return {"city": city, "forecast": t(f"weather.{sum(map(ord, city)) % 5}"),
+                "note": t("msg.weather_note")}
 
     @app.post("/time-machine")
     def time_machine():
         seconds = body_json().get("seconds")
         if not isinstance(seconds, int) or isinstance(seconds, bool) or not 1 <= seconds <= 86400:
-            fail(422, "Потрібне поле seconds: ціле число від 1 до 86400.")
+            fail(422, t("err.seconds"))
         world.clock.skip(seconds)
-        return {"skipped": seconds, "message": f"Час пішов уперед на {seconds} с для всього світу."}
+        return {"skipped": seconds, "message": t("msg.time", n=seconds)}
 
     # ------------------------------------------------------------- HTML pages
+    def page(template: str, **context):
+        """An HTML page in this request's language, with the switch's languages and texts."""
+        return render_template(template, t=t, lang=g.lang, langs=i18n.NAMES, **context)
+
     @app.get("/")
     def console():
-        return render_template("index.html", total=len(codex.ENTRIES))
+        return page("index.html", total=len(codex.ENTRIES), js=i18n.bundle(g.lang, "js."),
+                    default_name=t("ui.lang_" + default))
 
     @app.get("/adopt")
     def adopt_form():
-        return render_template("adopt.html", species=sorted(SPECIES))
+        return page("adopt.html", species=sorted(SPECIES))
 
     @app.post("/adopt")
     def adopt():
         p = world.players.get(request.form.get("token", ""))
         if not p:
-            fail(401, "У формі немає дійсного токена: спершу POST /login.", WWW_Authenticate='Bearer realm="http-pet"')
+            fail(401, t("err.form_token"), WWW_Authenticate='Bearer realm="http-pet"')
         name = check_name(request.form.get("name"))
         species = check_species(request.form.get("species", "cat"))
         pet = world.add_pet(p.token, name, species)
@@ -671,14 +699,14 @@ def create_app(frozen_clock: bool = False) -> Flask:
     def pet_card(pid):
         now = world.now()
         pet = find_pet(pid, now)
-        return render_template("card.html", pet=pet.to_json(now), face=FACES[pet.species])
+        return page("card.html", pet=pet_json(pet, now), face=FACES[pet.species])
 
     # ----------------------------------------------------- the console's API
     @app.get("/codex")
     def codex_list():
         entries = []
         for e in codex.ENTRIES:
-            d = codex.as_dict(e)
+            d = codex.as_dict(e, g.lang)
             d["seen"] = e.code in world.seen
             entries.append(d)
         return {"world": world.id, "total": len(entries), "seen": sum(d["seen"] for d in entries), "codes": entries}
@@ -703,7 +731,7 @@ def create_app(frozen_clock: bool = False) -> Flask:
         client = app.test_client()
         r = client.open(path, base_url=request.host_url, method=method, headers=headers,
                         data=body.encode("utf-8") if body else None,
-                        environ_overrides={"httppet.source": "консоль"}, follow_redirects=False)
+                        environ_overrides={"httppet.source": "console"}, follow_redirects=False)
         return {
             "status": r.status_code,
             "status_line": f"HTTP/1.1 {r.status}",
