@@ -1,0 +1,98 @@
+/* HTTP Pet tutorial: A4 print, the paper-and-ink palette of the game and the REST deck. */
+:root {
+  --ink: #16202E; --paper: #F5F3EE; --paper2: #EAE5DA; --line: #D6CFBF;
+  --accent: #B4471A; --accent-hi: #F59A63; --code-bg: #1B2433; --code-fg: #E6E1D6;
+  --muted: #6B6F76;
+  --f1: #6B7A8F; --f2: #2E7D4F; --f3: #2F5F9E; --f4: #B4471A; --f5: #8E2A5C;
+  --mono: Consolas, "Cascadia Mono", monospace;
+}
+@page {
+  size: A4;
+  margin: 17mm 16mm 18mm 16mm;
+  @bottom-center { content: counter(page); font: 9pt "Segoe UI", sans-serif; color: #6B6F76; }
+}
+@page :first { margin: 0; @bottom-center { content: none; } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: var(--ink); background: #fff; font: 10.4pt/1.5 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+code { font-family: var(--mono); font-size: 0.9em; background: var(--paper2); padding: 0 3px; border-radius: 3px; }
+p { margin: 0 0 7pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 18pt; }
+li { margin: 2pt 0; }
+
+/* ---------------------------------------------------------------- cover */
+.cover { height: 297mm; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center; background: var(--ink); color: var(--paper); margin: 0; padding: 0 20mm;
+  break-after: page; overflow: hidden; }
+.cover-face { font-family: var(--mono); font-size: 54pt; color: var(--accent-hi); margin-bottom: 12pt; }
+.cover .title { font-size: 46pt; margin: 0; letter-spacing: -0.01em; color: var(--paper); border: 0; break-before: avoid; }
+.subtitle { font-size: 15pt; color: #C9C3B6; margin: 8pt 0 34pt; }
+.cover-stats { display: flex; gap: 26pt; margin-bottom: 30pt; }
+.cover-stats div { display: flex; flex-direction: column; font-size: 10pt; color: #C9C3B6; }
+.cover-stats b { font-size: 26pt; color: var(--accent-hi); font-family: var(--mono); }
+.cover-note { font-size: 10pt; color: #C9C3B6; max-width: 110mm; }
+.cover-date { margin-top: 30pt; font-size: 10pt; color: #8D97A6; letter-spacing: .15em; text-transform: uppercase; }
+
+/* ------------------------------------------------------------------ toc */
+.toc { break-after: page; }
+.toc h2 { font-size: 22pt; margin: 0 0 14pt; color: var(--ink); }
+.toc ol { list-style: none; padding: 0; counter-reset: none; }
+.toc li { font-size: 12.5pt; padding: 5pt 0; border-bottom: 1px solid var(--paper2); }
+.toc a { color: var(--ink); }
+
+/* ------------------------------------------------------------- headings */
+h1 { break-before: page; font-size: 22pt; line-height: 1.2; margin: 0 0 14pt; padding-bottom: 6pt;
+  border-bottom: 3px solid var(--accent); }
+h2 { font-size: 14pt; margin: 16pt 0 6pt; color: var(--accent); break-after: avoid; }
+h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
+
+/* --------------------------------------------------------------- story */
+.story { font-family: Georgia, "Times New Roman", serif; font-size: 11pt; line-height: 1.6; }
+.story h1 { font-family: "Segoe UI", sans-serif; }
+.story h2 { font-family: "Segoe UI", sans-serif; font-size: 12pt; text-transform: uppercase; letter-spacing: .08em; }
+.story h2 + p { display: flow-root; }
+.story h2 + p::first-letter { font-size: 2.6em; float: left; line-height: 0.9; margin: 3pt 5pt 0 0; color: var(--accent); }
+.story code { font-size: 0.82em; }
+
+/* -------------------------------------------------------------- examples */
+.ex { margin: 6pt 0 11pt; }
+.ex.keep { break-inside: avoid; }
+.lbl { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 4pt 0 1pt; }
+pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 8.4pt; line-height: 1.38; }
+pre.cmd { background: var(--paper2); border-left: 3px solid var(--accent); padding: 5pt 8pt; border-radius: 3px; break-inside: avoid; }
+pre.req { background: var(--paper); border: 1px solid var(--line); padding: 5pt 8pt; border-radius: 3px; break-inside: avoid; }
+pre.resp { background: var(--code-bg); color: var(--code-fg); padding: 6pt 9pt; border-radius: 4px; }
+.lbl { break-after: avoid; }
+pre.resp .hk { color: #9FB0C8; }
+pre.resp .st { font-weight: 700; }
+pre.resp .f1 { color: #B9C4D4; } pre.resp .f2 { color: #7FD6A2; } pre.resp .f3 { color: #8FB8F2; }
+pre.resp .f4 { color: var(--accent-hi); } pre.resp .f5 { color: #F08CBF; }
+.guide > pre, .guide pre:not(.cmd):not(.req):not(.resp) { background: var(--paper2); padding: 5pt 8pt; border-radius: 3px;
+  margin: 4pt 0 9pt; break-inside: avoid; }
+
+.f1 { color: var(--f1); } .f2 { color: var(--f2); } .f3 { color: var(--f3); } .f4 { color: var(--f4); } .f5 { color: var(--f5); }
+
+/* ----------------------------------------------------------------- tables */
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 12pt; font-size: 9pt; break-inside: auto; }
+th { text-align: left; background: var(--ink); color: var(--paper); font-weight: 600; padding: 4pt 6pt; }
+td { padding: 3.5pt 6pt; border-bottom: 1px solid var(--paper2); vertical-align: top; }
+tr { break-inside: avoid; }
+td code { font-size: 0.86em; white-space: nowrap; }
+
+/* -------------------------------------------------------------------- quiz */
+.quiz { display: flex; gap: 8pt; align-items: flex-start; break-inside: avoid; }
+.quiz .ex { flex: 1; margin: 2pt 0 6pt; }
+.quiz .qn { font-weight: 700; color: var(--accent); min-width: 22pt; padding-top: 13pt; }
+.quiz .lbl { display: none; }
+.answers td.qn { font-weight: 700; color: var(--accent); width: 26pt; }
+.answers td:nth-child(2) { width: 150pt; }
+
+/* ------------------------------------------------------------------- codex */
+.cx { break-inside: avoid; margin-bottom: 10pt; padding-top: 4pt; border-top: 1px solid var(--paper2); }
+.cx h3 { font-size: 13pt; margin: 4pt 0 3pt; }
+.cx h3 span { font-family: var(--mono); }
+.cx-how, .cx-why { margin: 0 0 2pt; font-size: 9.6pt; }
+.setup { font-size: 8.4pt; color: var(--muted); margin: 3pt 0 0; font-family: var(--mono); }
+.cx .ex { margin-top: 2pt; }
