@@ -122,3 +122,43 @@ details summary { cursor: pointer; margin-top: 10px; }
 .levels { display: inline-flex; gap: 4px; }
 .levels button { padding: 2px 8px; font-size: 12px; }
 .levels button.on { background: var(--accent-hi); border-color: var(--accent-hi); color: var(--ink); }
+
+/* The codes' wiki pages (/codes, /codes/<code>): an article with an infobox, like an encyclopedia. */
+.wiki { max-width: 980px; margin: 0 auto; padding: 16px 20px 40px; }
+.wiki-nav { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-bottom: 8px; }
+.wiki-nav .langs { margin-left: auto; }
+.wiki .langs button { color: var(--ink); }
+.wiki a { color: var(--f3); }
+.wiki h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 32px; margin: 12px 0 0;
+  padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.wiki h1 span { font-family: var(--mono); font-weight: 700; }
+.wiki h2 { font-family: Georgia, "Times New Roman", serif; text-transform: none; letter-spacing: 0; font-size: 22px;
+  font-weight: 400; color: var(--ink); border-bottom: 1px solid var(--line); padding-bottom: 3px; margin: 24px 0 10px; }
+.wiki-family { margin: 4px 0 12px; }
+.wiki article::after { content: ""; display: block; clear: both; }
+.infobox { float: right; width: 320px; margin: 0 0 16px 20px; background: #fff; border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px; font-size: 13.5px; }
+.infobox figure { margin: 0 0 8px; }
+.infobox img, .infobox .no-picture { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; }
+.infobox table { width: 100%; border-collapse: collapse; }
+.infobox th { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.infobox td { padding: 4px 0; }
+.no-picture { display: flex; align-items: center; justify-content: center; background: var(--paper2);
+  font: 700 96px/1 var(--mono); }
+.see-also { columns: 2; padding-left: 18px; }
+.see-also b { font-family: var(--mono); }
+.wiki-pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 32px; padding-top: 12px;
+  border-top: 1px solid var(--line); font-size: 14px; }
+.code-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.code-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: #fff;
+  border: 1px dashed var(--line); border-radius: 8px; text-decoration: none; color: var(--ink); opacity: .8; }
+.code-card.seen { border-style: solid; opacity: 1; }
+.code-card:hover { border-color: var(--accent); opacity: 1; }
+.code-card img, .code-card .no-picture { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; font-size: 44px; }
+.code-card b { font-family: var(--mono); font-size: 17px; }
+.code-card span { font-size: 12px; color: var(--muted); }
+.code-card .everyday { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: 11px;
+  background: var(--accent-hi); color: var(--ink); border-radius: 4px; padding: 1px 6px; }
+@media (max-width: 700px) { .infobox { float: none; width: auto; margin: 0 0 16px; } .see-also { columns: 1; } }
+.top-link { color: var(--paper); font-size: 13px; }
+.top-link:hover { color: var(--accent-hi); }

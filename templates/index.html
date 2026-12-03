@@ -16,6 +16,7 @@
     <span class="levels" role="group" aria-label="{{ t('ui.level') }}">
       {%- for lv in ('everyday', 'all') %}<button type="button" class="ghost" data-level="{{ lv }}" title="{{ t('ui.level_' ~ lv ~ '_title') }}">{{ t('ui.level_' ~ lv) }}</button>{% endfor -%}
     </span>
+    <a class="top-link" href="/codes">{{ t('ui.codes_link') }}</a>
     <button class="ghost" id="reset-score" title="{{ t('ui.reset_score') }}">⟲</button>
     {% include "_langs.html" %}
   </div>

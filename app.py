@@ -32,14 +32,15 @@ from game import (BANNED_NAMES, EGG_SECONDS, FEED_COOLDOWN, KITCHEN_CLEANING, MA
 NL = chr(10)
 KNOWN_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 ALL_METHODS = sorted(KNOWN_METHODS - {"HEAD", "OPTIONS"})
-INTERNAL = ("/console/", "/xray", "/codex", "/static/", "/favicon.ico")
+INTERNAL = ("/console/", "/xray", "/codex", "/codes", "/static/", "/favicon.ico")
 MAX_URI = 2048
 MAX_HEADERS = 8192
 MAX_BODY = 1024
 # RFC 9110 renamed a few reason phrases; Werkzeug still prints some of the old ones.
 REASONS = {413: "Content Too Large", 422: "Unprocessable Content", 418: "I'm a teapot"}
 MESSAGES = {404: "err.404", 405: "err.405", 413: "err.413", 416: "err.416", 500: "err.500"}   # keys in i18n.TEXT
-PAGES = {"console", "adopt_form", "adopt", "pet_card"}   # HTML pages: the lang cookie comes first
+PICTURE_TYPES = ("webp", "png", "jpg")   # static/codes/<code>.<type>: the code pages' pictures
+PAGES = {"console", "adopt_form", "adopt", "pet_card", "code_index", "code_page"}   # HTML pages: the lang cookie comes first
 FACES = {"cat": "(=^.^=)", "dog": "U・ᴥ・U", "dragon": "<(°∀°)>~~", "axolotl": "~(°o°)~", "hamster": "(•ㅅ•)"}
 COLORS = {"cat": "#F59A63", "dog": "#C8A27A", "dragon": "#6FCF97", "axolotl": "#F7A8C8", "hamster": "#E8C547"}
 
@@ -700,6 +701,39 @@ def create_app(frozen_clock: bool = False, lang: str | None = None) -> Flask:
         now = world.now()
         pet = find_pet(pid, now)
         return page("card.html", pet=pet_json(pet, now), face=FACES[pet.species])
+
+    # ------------------------------------------------- the codes' wiki pages
+    def picture(code: int) -> str | None:
+        """The code's picture in static/codes/ (docs/code-images.md says how to make one), if any."""
+        for ext in PICTURE_TYPES:
+            if os.path.isfile(os.path.join(app.static_folder, "codes", f"{code}.{ext}")):
+                return url_for("static", filename=f"codes/{code}.{ext}")
+        return None
+
+    def card(code: int) -> dict:
+        e = codex.BY_CODE[code]
+        return {"code": code, "reason": codex.reason(code), "level": e.level,
+                "seen": code in world.seen, "picture": picture(code)}
+
+    @app.get("/codes")
+    def code_index():
+        families = {}
+        for e in codex.ENTRIES:
+            families.setdefault(codex.FAMILIES[g.lang][e.code // 100], []).append(card(e.code))
+        return page("codes.html", families=families, total=len(codex.ENTRIES),
+                    seen=sum(e.code in world.seen for e in codex.ENTRIES))
+
+    @app.get("/codes/<int:code>")
+    def code_page(code):
+        if code not in codex.BY_CODE:
+            abort(404)
+        e = codex.BY_CODE[code]
+        rfc, section = codex.SPEC[code]
+        before, after = codex.neighbours(code)
+        return page("code.html", e=codex.as_dict(e, g.lang), c=card(code),
+                    rfc=rfc, section=section, spec_url=codex.spec_url(code),
+                    see_also=[card(x) for x in codex.see_also(code)],
+                    before=before and card(before), after=after and card(after))
 
     # ----------------------------------------------------- the console's API
     @app.get("/codex")

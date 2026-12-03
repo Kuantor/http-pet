@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t('code.index_title') }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="wiki">
+  <nav class="wiki-nav"><a href="/">{{ t('page.to_console') }}</a>{% include "_langs.html" %}</nav>
+  <h1>{{ t('code.index_heading') }}</h1>
+  <p>{{ t('code.index_intro', seen=seen, total=total) }}</p>
+  {% for family, cards in families.items() %}
+  <h2>{{ family }}</h2>
+  <div class="code-cards">
+    {% for x in cards %}
+    <a class="code-card{{ ' seen' if x.seen }}" href="{{ url_for('code_page', code=x.code) }}" title="{{ t('code.level_' ~ x.level) }}">
+      {% if x.picture %}<img src="{{ x.picture }}" alt="" loading="lazy" width="140" height="140">
+      {% else %}<span class="no-picture f{{ x.code // 100 }}">{{ x.code }}</span>{% endif %}
+      <b class="f{{ x.code // 100 }}">{{ x.code }}{{ ' ✓' if x.seen }}</b><span>{{ x.reason }}</span>
+      {% if x.level == 1 %}<i class="everyday">{{ t('ui.level_everyday') }}</i>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+</body>
+</html>
