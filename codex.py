@@ -207,6 +207,53 @@ ENTRIES: list[Entry] = [
 BY_CODE = {e.code: e for e in ENTRIES}
 
 
+# Where each code is defined: (RFC, section). RFC 9110 is HTTP Semantics (2022); the WebDAV codes
+# come from RFC 4918, 428/429/431 from RFC 6585, 451 from RFC 7725, and the teapot from RFC 2324.
+SPEC: dict[int, tuple[int, str]] = {
+    100: (9110, "15.2.1"),
+    200: (9110, "15.3.1"), 201: (9110, "15.3.2"), 202: (9110, "15.3.3"), 204: (9110, "15.3.5"),
+    205: (9110, "15.3.6"), 206: (9110, "15.3.7"),
+    300: (9110, "15.4.1"), 301: (9110, "15.4.2"), 302: (9110, "15.4.3"), 303: (9110, "15.4.4"),
+    304: (9110, "15.4.5"), 307: (9110, "15.4.8"), 308: (9110, "15.4.9"),
+    400: (9110, "15.5.1"), 401: (9110, "15.5.2"), 402: (9110, "15.5.3"), 403: (9110, "15.5.4"),
+    404: (9110, "15.5.5"), 405: (9110, "15.5.6"), 406: (9110, "15.5.7"), 409: (9110, "15.5.10"),
+    410: (9110, "15.5.11"), 411: (9110, "15.5.12"), 412: (9110, "15.5.13"), 413: (9110, "15.5.14"),
+    414: (9110, "15.5.15"), 415: (9110, "15.5.16"), 416: (9110, "15.5.17"), 417: (9110, "15.5.18"),
+    418: (2324, "2.3.2"), 422: (9110, "15.5.21"), 423: (4918, "11.3"), 426: (9110, "15.5.22"),
+    428: (6585, "3"), 429: (6585, "4"), 431: (6585, "5"), 451: (7725, "3"),
+    500: (9110, "15.6.1"), 501: (9110, "15.6.2"), 502: (9110, "15.6.3"), 503: (9110, "15.6.4"),
+    504: (9110, "15.6.5"), 507: (4918, "11.5"),
+}
+
+# Codes that are easy to mix up: each page links to the others in its groups ("See also").
+RELATED: list[tuple[int, ...]] = [
+    (200, 201, 204), (202, 303), (204, 205), (206, 416), (300, 406),
+    (301, 302, 307, 308), (302, 303), (304, 412),
+    (400, 422), (401, 403), (404, 410), (405, 501), (406, 415), (409, 412), (412, 428),
+    (413, 414, 431), (417, 100), (423, 409), (426, 308), (429, 503), (451, 403),
+    (500, 502, 503, 504), (507, 413), (402, 403), (411, 413), (418, 501),
+]
+
+
+def spec_url(code: int) -> str:
+    rfc, section = SPEC[code]
+    return f"https://www.rfc-editor.org/rfc/rfc{rfc}#section-{section}"
+
+
+def see_also(code: int) -> list[int]:
+    """The codes that share a RELATED group with this one, in codex order."""
+    near = {c for group in RELATED if code in group for c in group} - {code}
+    return [e.code for e in ENTRIES if e.code in near]
+
+
+def neighbours(code: int) -> tuple[int | None, int | None]:
+    """The codes before and after this one in the codex."""
+    i = [e.code for e in ENTRIES].index(code)
+    before = ENTRIES[i - 1].code if i else None
+    after = ENTRIES[i + 1].code if i + 1 < len(ENTRIES) else None
+    return before, after
+
+
 def in_level(level: str) -> list[Entry]:
     """The entries a level asks for: "everyday" is level 1 only, "all" is both."""
     top = LEVELS.index(level) + 1

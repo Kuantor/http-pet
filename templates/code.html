@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ c.code }} {{ c.reason }} · HTTP Pet</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="wiki">
+  <nav class="wiki-nav">
+    <a href="/">{{ t('page.to_console') }}</a> · <a href="{{ url_for('code_index') }}">{{ t('code.all_codes') }}</a>
+    {% include "_langs.html" %}
+  </nav>
+
+  <article>
+    <h1><span class="f{{ c.code // 100 }}">{{ c.code }}</span> {{ c.reason }}</h1>
+    <p class="muted wiki-family">{{ e.family }}</p>
+
+    <aside class="infobox">
+      <figure>
+        {% if c.picture %}<img src="{{ c.picture }}" alt="{{ t('code.picture_alt', code=c.code, reason=c.reason) }}" width="300" height="300">
+        {% else %}<div class="no-picture f{{ c.code // 100 }}" role="img" aria-label="{{ c.code }} {{ c.reason }}">{{ c.code }}</div>{% endif %}
+      </figure>
+      <table>
+        <tr><th>{{ t('code.family') }}</th><td class="f{{ c.code // 100 }}">{{ e.family }}</td></tr>
+        <tr><th>{{ t('code.level') }}</th><td>{{ t('code.level_' ~ c.level) }}</td></tr>
+        <tr><th>{{ t('code.spec') }}</th><td><a href="{{ spec_url }}" rel="noopener">{{ t('code.spec_link', rfc=rfc, section=section) }}</a></td></tr>
+        <tr><th>{{ t('code.world') }}</th><td class="{{ 'f2' if c.seen else 'muted' }}">{{ t('code.seen') if c.seen else t('code.not_seen') }}</td></tr>
+      </table>
+    </aside>
+
+    <h2>{{ t('code.meaning') }}</h2>
+    <p>{{ e.why }}</p>
+
+    <h2>{{ t('code.how') }}</h2>
+    <p>{{ e.how }}</p>
+    {% if e.warn %}<p class="warn">⚠ {{ e.warn }}</p>{% endif %}
+
+    <h2>{{ t('code.recipe') }}</h2>
+    {% if e.steps %}
+    <ol class="steps">{% for s in e.steps %}<li><code>{{ s.method }} {{ s.path }}</code></li>{% endfor %}</ol>
+    <p class="muted small">{{ t('code.recipe_note') }} <a href="/#code={{ c.code }}">{{ t('code.in_console') }}</a></p>
+    <pre class="code">{{ ([t('js.curl_vars')] + e.curl)|join('\n') }}</pre>
+    {% else %}
+    <pre class="code">{{ e.manual }}</pre>
+    {% endif %}
+
+    {% if see_also %}
+    <h2>{{ t('code.see_also') }}</h2>
+    <p class="muted small">{{ t('code.see_also_note') }}</p>
+    <ul class="see-also">{% for x in see_also %}<li><a href="{{ url_for('code_page', code=x.code) }}"><b class="f{{ x.code // 100 }}">{{ x.code }}</b> {{ x.reason }}</a></li>{% endfor %}</ul>
+    {% endif %}
+  </article>
+
+  <nav class="wiki-pager">
+    {% if before %}<a href="{{ url_for('code_page', code=before.code) }}" rel="prev">← {{ before.code }} {{ before.reason }}</a>{% else %}<span></span>{% endif %}
+    {% if after %}<a href="{{ url_for('code_page', code=after.code) }}" rel="next">{{ after.code }} {{ after.reason }} →</a>{% endif %}
+  </nav>
+</div>
+</body>
+</html>

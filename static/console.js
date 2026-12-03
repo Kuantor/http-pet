@@ -236,12 +236,29 @@ function showEntry(code) {
     ${e.warn ? `<p class="warn">⚠ ${esc(e.warn)}</p>` : ""}
     ${steps ? `<ol class="steps">${steps}</ol><button class="primary" id="run-recipe">${esc(tr("run"))}</button>
       <div id="recipe-log" class="small"></div>` : ""}
+    <p class="small"><a href="/codes/${e.code}">${esc(tr("page"))}</a></p>
     <details><summary>curl (Git Bash)</summary><pre class="code">${esc(e.manual || [tr("curl_vars")].concat(e.curl).join("\n"))}</pre></details>`;
   box.querySelectorAll(".load").forEach((b) => {
     b.onclick = () => { state.n = state.n || rand(); loadForm(e.steps[parseInt(b.dataset.i, 10)]); window.scrollTo({ top: 0, behavior: "smooth" }); };
   });
   const run = $("run-recipe");
   if (run) run.onclick = () => runRecipe(e);
+}
+
+// A code page links here as /#code=404: open that code's card, on the level that has it.
+async function openFromHash() {
+  const m = location.hash.match(/^#code=(\d{3})$/);
+  if (!m) return;
+  const code = parseInt(m[1], 10);
+  if (!codex.some((e) => e.code === code) && level !== "all") {
+    level = "all";
+    save("level", level);
+    await refreshCodex();
+  }
+  if (!codex.some((e) => e.code === code)) return;
+  document.querySelector('.tab[data-tab="codex"]').click();
+  showEntry(code);
+  $("entry").scrollIntoView({ behavior: "smooth" });
 }
 
 function rand() { return 100 + Math.floor(Math.random() * 900); }
@@ -338,6 +355,6 @@ $("quest-hint").onclick = () => { if (quest) { quest.hint = true; save("quest", 
 
 showState();
 showScore();
-refreshCodex().then(showQuest);
+refreshCodex().then(openFromHash).then(showQuest);
 pollXray();
 setInterval(pollXray, 2000);
