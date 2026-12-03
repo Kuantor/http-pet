@@ -13,6 +13,9 @@
     <span>{{ t('ui.score') }} <b id="score">0</b></span>
     <span>{{ t('ui.hits') }} <b id="hits">0</b>/<b id="tries">0</b></span>
     <span>{{ t('ui.codex') }} <b id="seen">0</b>/<b id="total">0</b></span>
+    <span class="levels" role="group" aria-label="{{ t('ui.level') }}">
+      {%- for lv in ('everyday', 'all') %}<button type="button" class="ghost" data-level="{{ lv }}" title="{{ t('ui.level_' ~ lv ~ '_title') }}">{{ t('ui.level_' ~ lv) }}</button>{% endfor -%}
+    </span>
     <button class="ghost" id="reset-score" title="{{ t('ui.reset_score') }}">⟲</button>
     {% include "_langs.html" %}
   </div>
@@ -96,7 +99,7 @@
         <li>{{ t('ui.help_2')|safe }}</li>
         <li>{{ t('ui.help_3')|safe }}</li>
         <li>{{ t('ui.help_4')|safe }}</li>
-        <li>{{ t('ui.help_5', total=total)|safe }}</li>
+        <li>{{ t('ui.help_5', total=total, everyday=everyday)|safe }}</li>
         <li>{{ t('ui.help_6')|safe }}</li>
         <li>{{ t('ui.help_7')|safe }}</li>
         <li>{{ t('ui.help_8', default=default_name)|safe }}</li>

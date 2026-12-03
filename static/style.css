@@ -117,3 +117,8 @@ details summary { cursor: pointer; margin-top: 10px; }
 .langs button.on { background: var(--accent-hi); border-color: var(--accent-hi); color: var(--ink); }
 .page .langs { float: right; }
 .page .langs button { color: var(--ink); }
+
+/* The level switch (codex.LEVELS): which codes the Codex and the quest ask for. */
+.levels { display: inline-flex; gap: 4px; }
+.levels button { padding: 2px 8px; font-size: 12px; }
+.levels button.on { background: var(--accent-hi); border-color: var(--accent-hi); color: var(--ink); }

@@ -18,6 +18,8 @@ function save(key, value) {
 const state = load("state", {});          // token, pet, toy, egg, etag
 const score = load("score", { points: 0, hits: 0, tries: 0 });
 let quest = load("quest", null);          // {code, hint}
+let level = load("level", "everyday");    // codex.LEVELS: which codes the Codex and the quest ask for
+if (!["everyday", "all"].includes(level)) level = "everyday";
 let codex = [];
 let lastXray = 0;
 let lastResponse = null;
@@ -199,7 +201,7 @@ function showScore() {
 
 // ----------------------------------------------------------------- codex
 async function refreshCodex() {
-  const r = await fetch("/codex", { headers: { "Accept-Language": LANG } });
+  const r = await fetch("/codex?level=" + encodeURIComponent(level), { headers: { "Accept-Language": LANG } });
   const data = await r.json();
   if (state.world !== data.world) {        // the server restarted: old tokens and ids are dead
     Object.keys(state).forEach((k) => delete state[k]);
@@ -208,6 +210,9 @@ async function refreshCodex() {
     showState();
   }
   codex = data.codes;
+  document.querySelectorAll("[data-level]").forEach((b) => b.classList.toggle("on", b.dataset.level === data.level));
+  // A quest from the other level is not this level's business: drop it if it is still open.
+  if (quest && !quest.done && !codex.some((e) => e.code === quest.code)) { quest = null; save("quest", quest); }
   $("seen").textContent = data.seen;
   $("total").textContent = data.total;
   const groups = {};
@@ -326,6 +331,9 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.ctr
 $("reset-score").onclick = () => { score.points = score.hits = score.tries = 0; save("score", score); showScore(); };
 $("xray-clear").onclick = () => { $("xray").innerHTML = ""; };
 $("new-quest").onclick = newQuest;
+document.querySelectorAll("[data-level]").forEach((b) => {
+  b.onclick = () => { level = b.dataset.level; save("level", level); refreshCodex().then(showQuest); };
+});
 $("quest-hint").onclick = () => { if (quest) { quest.hint = true; save("quest", quest); showQuest(); } };
 
 showState();

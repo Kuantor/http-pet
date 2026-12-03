@@ -33,6 +33,14 @@ def skip(seconds: int) -> dict:
     return step("POST", "/time-machine", {"seconds": seconds}, auth=False)
 
 
+# Level 1, "everyday": the codes every web developer is expected to know by heart. Level 2, "all",
+# adds the ones nobody has to remember but that real servers still send. The server itself does not
+# care: it answers with any code; the level only says which codes the Codex and the quest ask for.
+EVERYDAY = frozenset({200, 201, 204, 301, 302, 304, 400, 401, 403, 404, 405, 409, 418, 422, 429,
+                      500, 502, 503, 504})
+LEVELS = ("everyday", "all")
+
+
 @dataclass
 class Entry:
     code: int
@@ -41,6 +49,10 @@ class Entry:
     steps: list[dict] = field(default_factory=list)
     manual: dict[str, str] | None = None  # for codes a recipe cannot show (100 Continue)
     warn: dict[str, str] | None = None    # side effects on the shared world
+
+    @property
+    def level(self) -> int:
+        return 1 if self.code in EVERYDAY else 2
 
 
 E = Entry
@@ -195,6 +207,12 @@ ENTRIES: list[Entry] = [
 BY_CODE = {e.code: e for e in ENTRIES}
 
 
+def in_level(level: str) -> list[Entry]:
+    """The entries a level asks for: "everyday" is level 1 only, "all" is both."""
+    top = LEVELS.index(level) + 1
+    return [e for e in ENTRIES if e.level <= top]
+
+
 def reason(code: int) -> str:
     return REASONS.get(code) or HTTP_STATUS_CODES.get(code, "Unknown")
 
@@ -202,6 +220,7 @@ def reason(code: int) -> str:
 def as_dict(e: Entry, lang: str) -> dict:
     return {
         "code": e.code,
+        "level": e.level,
         "reason": reason(e.code),
         "family": FAMILIES[lang][e.code // 100],
         "how": e.how[lang],
